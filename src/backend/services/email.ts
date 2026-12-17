@@ -141,63 +141,25 @@ export async function sendOtpEmail({ email, otp, type }: SendOtpEmailOptions): P
   console.log(` Valid for : 5 minutes`);
   console.log("=======================================================\n");
 
-  // 1. If Resend is configured, send via Resend API
-  if (isResendConfigured) {
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${resendApiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: emailFrom,
-          to: [email],
-          subject,
-          html: getOtpEmailHtml(otp, type),
-          text: `Your Rajwadi access code is: ${otp}. This code is valid for 5 minutes.`,
-        }),
-      });
-
-      const resData = await res.json();
-      if (!res.ok) {
-        throw new Error(resData?.message || "Failed to send email via Resend");
-      }
-
-      console.log(`✓ OTP email successfully delivered to ${email} via Resend API (ID: ${resData.id}).`);
-      return true;
-    } catch (error: any) {
-      console.error(`✗ Failed to deliver OTP email to ${email} via Resend:`, error.message || error);
-      return false;
-    }
+  // 1. Send via Resend API (with domain fallback) or SMTP, else log in dev console
+  if (isResendConfigured || transporter) {
+    const res = await sendRawEmail({
+      to: email,
+      subject,
+      html: getOtpEmailHtml(otp, type),
+      text: `Your Rajwadi access code is: ${otp}. This code is valid for 5 minutes.`,
+    });
+    return res.success;
   }
 
-  // 2. If SMTP is configured, send via SMTP
-  if (transporter) {
-    try {
-      await transporter.sendMail({
-        from: emailFrom,
-        to: email,
-        subject,
-        html: getOtpEmailHtml(otp, type),
-        text: `Your Rajwadi access code is: ${otp}. This code is valid for 5 minutes.`,
-      });
-      console.log(`✓ OTP email successfully delivered to ${email} via SMTP.`);
-      return true;
-    } catch (error: any) {
-      console.error(`✗ Failed to deliver OTP email to ${email} via SMTP:`, error.message || error);
-      return false;
-    }
-  }
-
-  // 3. Fallback: Logged in console for local dev
+  // 2. Fallback: Logged in console for local dev when no email provider is configured
   return true;
 }
 
 /**
- * Designated Owner Notification Email (bizleap1@gmail.com default)
+ * Designated Owner Notification Email (vyasshalu03@gmail.com default)
  */
-export const OWNER_ORDER_EMAIL = process.env.OWNER_EMAIL || "bizleap1@gmail.com";
+export const OWNER_ORDER_EMAIL = process.env.OWNER_EMAIL || "vyasshalu03@gmail.com";
 
 interface SendRawEmailParams {
   to: string;
@@ -215,6 +177,8 @@ export async function sendRawEmail({
   html,
   text,
 }: SendRawEmailParams): Promise<{ success: boolean; error?: string }> {
+  let resendError: string | undefined;
+
   // 1. If Resend is configured, send via Resend API
   if (isResendConfigured) {
     try {
@@ -271,7 +235,8 @@ export async function sendRawEmail({
       console.log(`✓ Email delivered to ${to} via Resend (ID: ${resData.id || "ok"}).`);
       return { success: true };
     } catch (err: any) {
-      console.error(`✗ Resend delivery error for ${to}:`, err.message || err);
+      resendError = err.message || "Resend delivery failed";
+      console.error(`✗ Resend delivery error for ${to}:`, resendError);
       // Fall through to SMTP if available
     }
   }
@@ -294,7 +259,12 @@ export async function sendRawEmail({
     }
   }
 
-  // 3. Simulated delivery in development
+  // If Resend was configured and failed without an SMTP fallback, report the real failure
+  if (isResendConfigured) {
+    return { success: false, error: resendError || "Resend email delivery failed" };
+  }
+
+  // 3. Simulated delivery in development when neither Resend nor SMTP is configured
   console.log(`ℹ [Dev Mailbox] Simulated email sent to ${to}: "${subject}"`);
   return { success: true };
 }
@@ -307,7 +277,7 @@ export interface SendOrderInvoiceResult {
 }
 
 /**
- * Dispatches the official Rajwadi Tax Invoice to both the Customer and the Owner (bizleap1@gmail.com).
+ * Dispatches the official Rajwadi Tax Invoice to both the Customer and the Owner (vyasshalu03@gmail.com).
  * Runs safely without blocking or throwing unhandled errors.
  */
 export async function sendOrderInvoiceEmail(

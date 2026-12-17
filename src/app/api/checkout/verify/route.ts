@@ -195,10 +195,16 @@ export async function POST(req: NextRequest) {
       }
     );
 
-    // Asynchronously trigger tax invoice delivery to both customer & store owner (bizleap1@gmail.com)
-    sendOrderInvoiceEmail(order.id).catch((emailErr) => {
+    // Trigger tax invoice delivery to both customer & store owner (vyasshalu03@gmail.com)
+    // Awaited so serverless runtimes do not terminate the Resend request prematurely
+    try {
+      const emailResult = await sendOrderInvoiceEmail(order.id);
+      if (!emailResult.ownerSent || !emailResult.customerSent) {
+        console.warn("Payment verified invoice delivery partial/failed:", emailResult);
+      }
+    } catch (emailErr) {
       console.error("Payment verified invoice delivery error:", emailErr);
-    });
+    }
 
     return NextResponse.json({
       success: true,

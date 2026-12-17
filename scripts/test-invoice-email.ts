@@ -8,10 +8,10 @@ async function runSelfCheck() {
   // 1. Verify owner email configuration
   assert.strictEqual(
     OWNER_ORDER_EMAIL,
-    "bizleap1@gmail.com",
-    "Owner email must default to bizleap1@gmail.com"
+    "vyasshalu03@gmail.com",
+    "Owner email must default to vyasshalu03@gmail.com"
   );
-  console.log("  ✓ Owner email correctly verified as bizleap1@gmail.com");
+  console.log("  ✓ Owner email correctly verified as vyasshalu03@gmail.com");
 
   // 2. Mock order dataset
   const mockOrder: ReceiptOrderData = {

@@ -105,10 +105,15 @@ export async function POST(req: NextRequest) {
             }
           );
 
-          // Asynchronously trigger tax invoice delivery to both customer & store owner
-          sendOrderInvoiceEmail(order.id).catch((emailErr) => {
+          // Trigger tax invoice delivery to both customer & store owner (awaited for serverless safety)
+          try {
+            const emailResult = await sendOrderInvoiceEmail(order.id);
+            if (!emailResult.ownerSent || !emailResult.customerSent) {
+              console.warn("Webhook invoice delivery partial/failed:", emailResult);
+            }
+          } catch (emailErr) {
             console.error("Webhook invoice delivery error:", emailErr);
-          });
+          }
         }
       }
     } else if (eventType === "payment.failed") {

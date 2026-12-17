@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
       minute: "2-digit",
     });
 
-    // 1. Dispatch Email to Atelier Owner (bizleap1@gmail.com)
+    // 1. Dispatch Email to Atelier Owner (vyasshalu03@gmail.com)
     const ownerSubject = `[New Atelier Enquiry] ${name} — ${occasion}`;
     const ownerHtml = `
 <!DOCTYPE html>
@@ -153,23 +153,25 @@ export async function POST(req: NextRequest) {
 </html>
     `;
 
-    // Dispatch emails in parallel without blocking response on failure
-    Promise.allSettled([
-      sendRawEmail({
-        to: ownerEmail,
-        subject: ownerSubject,
-        html: ownerHtml,
-        text: `New Enquiry from ${name} (${mobile}, ${email}): ${occasion} - ${message}`,
-      }),
-      sendRawEmail({
-        to: email,
-        subject: patronSubject,
-        html: patronHtml,
-        text: `Dear ${name}, thank you for contacting Rajwadi Rajputi Poshak. Our concierge will connect with you soon. Helpline: +91 8766667101.`,
-      }),
-    ]).catch((err) => {
+    // Dispatch emails in parallel (awaited so serverless runtime completes delivery)
+    try {
+      await Promise.allSettled([
+        sendRawEmail({
+          to: ownerEmail,
+          subject: ownerSubject,
+          html: ownerHtml,
+          text: `New Enquiry from ${name} (${mobile}, ${email}): ${occasion} - ${message}`,
+        }),
+        sendRawEmail({
+          to: email,
+          subject: patronSubject,
+          html: patronHtml,
+          text: `Dear ${name}, thank you for contacting Rajwadi Rajputi Poshak. Our concierge will connect with you soon. Helpline: +91 8766667101.`,
+        }),
+      ]);
+    } catch (err) {
       console.warn("[Contact Route] Email dispatch warning:", err);
-    });
+    }
 
     return NextResponse.json({
       success: true,
